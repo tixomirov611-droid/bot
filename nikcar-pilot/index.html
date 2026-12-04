@@ -3,22 +3,22 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
- <meta name="theme-color" content="#101116">
+ <meta name="theme-color" content="#FFFFFF">
  <script>
   // Apply saved preference before the stylesheet paints, avoiding a bright flash.
   try {
-   if (localStorage.getItem('nikcar-theme') !== 'light') {
+   if (localStorage.getItem('nikcar-theme') === 'dark') {
     document.documentElement.dataset.theme='dark';
     document.querySelector('meta[name="theme-color"]').setAttribute('content','#101116');
    } else document.documentElement.dataset.theme='light';
-  } catch (_) { document.documentElement.dataset.theme='dark'; }
+  } catch (_) { document.documentElement.dataset.theme='light'; }
  </script>
  <meta name="robots" content="noindex,nofollow">
  <meta name="description" content="NikCar Fleet Control — сучасний кабінет власника автопарку та водія. Автомобілі, заявки, документи, платежі та чат. Бета-версія.">
  <meta property="og:title" content="NikCar Fleet Control">
  <meta property="og:description" content="Управління автопарком в одному кабінеті. NikCar — керування автопарком, орендою та водіями.">
  <meta property="og:type" content="website">
- <title>NikCar · 1.25.27</title>
+ <title>NikCar · 1.25.28</title>
  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.94.0">
  <meta name="apple-mobile-web-app-capable" content="yes">
  <meta name="mobile-web-app-capable" content="yes">
@@ -40,7 +40,7 @@
  <script defer src="./gps-demo.js?v=6"></script>
  <script defer src="./modules/diagnostics.js?v=6.3.0"></script>
  <script defer src="./modules/upload-retry.js?v=6.1.0"></script>
- <script defer src="./app.js?v=1.25.27"></script>
+ <script defer src="./app.js?v=1.25.28"></script>
  <script defer src="./guide.js?v=0.94.0"></script>
 </body>
 </html>

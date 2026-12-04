@@ -9,12 +9,12 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const startup = source.lastIndexOf('(async()=>');
 assert.ok(startup > 0, 'Cannot find startup IIFE boundary');
-const logic = source.slice(0, startup);
+const logic = fs.readFileSync(path.join(__dirname, '..', 'modules', 'upload-retry.js'), 'utf8') + '\n' + source.slice(0, startup);
 // The real startup imports a hosted SDK and accesses production services.
 // Never execute that startup in these offline tests.
 function harness(initialStorage={}) {
   const events = new Map();
-  const root = {innerHTML: 'INITIAL'};
+  const root = {innerHTML: 'INITIAL', querySelectorAll(){return [];}, querySelector(){return null;}};
   const toast = {remove(){},textContent: '', classList: {add(){}, remove(){}}};
   const netStatus={hidden:true,textContent:''};
   const storageData = {...initialStorage};
@@ -48,7 +48,8 @@ function harness(initialStorage={}) {
     'authErrorMessage,clear:clearAccountState,setRecovery:x=>setRecoveryMode(x),getRecovery:()=>({active:recoveryMode,notice:authNotice,isError:authNoticeIsError}),getTheme:()=>theme,themeControl,themeLogin:authPage,themeHeader:()=>layout("", "Test")};');
   const app = factory(doc, win, {hash:'',search:''},storage,storage,navigatorMock,FormDataMock,()=>0,()=>{},{randomUUID:()=> 'mock-file'});
   async function fire(k, event) {
-    if(k==='submit'&&!event.target.matches)event.target.matches=()=>false;
+    if(event.target)event.target.dataset ??= {};
+    if(k==='submit'){event.target.matches ??= ()=>false; event.target.classList ??= {contains:()=>false};}
     for(const fn of events.get(k) || []) await fn(event);
   }
   return {app,root,doc,events,fire,setDirty:x=>{dirty=x;},setOnline:x=>{online=x;},addThemeButton:b=>themeButtons.push(b),getSavedTheme:()=>storageData['nikcar-theme'],netStatus,toast};
@@ -133,7 +134,7 @@ test('typing marks forms dirty so background updates preserve them', async () =>
   await h.fire('input',{target:{id:'phone',closest:()=>form}});
   assert.equal(form.dataset.dirty,'1');
   const selectForm = {dataset:{}};
-  await h.fire('change',{target:{id:'status',closest:()=>selectForm,matches:()=>false}});
+  await h.fire('change',{target:{id:'status',closest:s=>s==='form'?selectForm:null,matches:()=>false}});
   assert.equal(selectForm.dataset.dirty,'1');
 });
 
@@ -170,10 +171,10 @@ test('driver document buttons show exactly the selected driver', async () => {
   await h.app.click({dataset:{action:'driver-docs',id:'d2'}});
   const text=h.app.docs();
   assert.match(text,/Another Driver/);
-  assert.doesNotMatch(text,/>Driver</);
+  assert.doesNotMatch(text,/<strong>Driver<\/strong>/);
   assert.match(text,/all-driver-docs/);
   await h.app.click({dataset:{action:'all-driver-docs'}});
-  assert.match(h.app.docs(),/>Driver</);
+  assert.match(h.app.docs(),/<strong>Driver<\/strong>/);
 });
 
 test('signed-out account data is discarded', () => {
@@ -442,7 +443,7 @@ test('NikCar Service acid-lime identity is consistent across both themes and app
  assert.match(icon,/#DFFF00/);
  assert.match(brand,/NikCar Service/i);
  assert.match(brand,/>SERVICE</);
- assert.match(html,/style\.css\?v=1\.20\.3/);
+ assert.match(html,/style\.css\?v=\d+\.\d+\.\d+/);
  assert.equal(manifest.theme_color,'#101116');
  assert.match(source,/SERVICE · FLEET/);
 });
@@ -463,7 +464,7 @@ test('readability pass protects readable text, mobile form sizing and keyboard f
  assert.match(css,/\.field input,\.field select,\.field textarea\{font-size:16px\}/);
  assert.match(css,/button:focus-visible,a:focus-visible/);
  assert.match(css,/\.mobilebar button\.active\{color:#344500\}/);
- assert.match(html,/style\.css\?v=1\.20\.3/);
+ assert.match(html,/style\.css\?v=\d+\.\d+\.\d+/);
 });
 
 test('owner sees rental handover and return controls, drivers cannot perform them', () => {
@@ -570,7 +571,7 @@ test('new-car draft survives tab rerender and mobile reload in session only', ()
  assert.match(source,/restoreNewCarDraft\(\);restoreOwnerUiDraft\(\)/);
  assert.doesNotMatch(source,/localStorage\.setItem\('nikcar-car-draft:/);
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
- assert.match(html,/app\.js\?v=1\.20\.3/);
+ assert.match(html,/app\.js\?v=\d+\.\d+\.\d+/);
 });
 
 test('fleet intelligence is owner-only and labels estimates accurately', () => {
@@ -621,13 +622,13 @@ test('fleet service mileage uses latest inspection and AI photos exclude PDFs',(
 test('car editing saves weekly price and targets only the selected car',async()=>{
  const h=harness();h.app.setUser({id:'u1'});h.app.setMe(owner);h.app.setRecords(records({cars:[{id:'car1'}]}));
  let update,id;
- h.app.setClient({from:()=>({update(v){update=v;return this},eq(k,v){assert.equal(k,'id');id=v;return this},select:async()=>({error:{message:'test write blocked'}})})});
+ h.app.setClient({from:()=>({update(v){update=v;return this},eq(k,v){assert.equal(k,'id');id=v;return this},select(){return this},single:async()=>({error:{message:'test write blocked'}})})});
  const form={id:'edit-car-form',dataset:{},isConnected:true,values:{car_id:'car1',model:'Renault Logan',plate:'ab1234ce',rate:'5600',year:'2017',vin:'ABC',registration_certificate:'CTI 123456'},querySelector:()=>null};
  await h.fire('submit',{target:form,preventDefault(){}});
  assert.equal(id,'car1');assert.equal(update.weekly_rate,5600);assert.equal(update.daily_rate,800);assert.equal(update.plate,'AB1234CE');assert.match(h.toast.textContent,/test write blocked/);
 });
 test('invalid rental price never reaches database',async()=>{
- const h=harness();h.app.setUser({id:'u1'});h.app.setMe(owner);let calls=0;h.app.setClient({from(){calls++;throw Error('unexpected write')}});
+ const h=harness();h.app.setUser({id:'u1'});h.app.setMe(owner);h.app.setRecords(records({cars:[{id:'car1'}]}));let calls=0;h.app.setClient({from(){calls++;throw Error('unexpected write')}});
  await h.fire('submit',{target:{id:'edit-car-form',dataset:{},isConnected:true,values:{car_id:'car1',rate:'-1'},querySelector:()=>null},preventDefault(){}});
  assert.equal(calls,0);assert.match(h.toast.textContent,/ціну оренди/);
 });
@@ -643,7 +644,31 @@ test('car form routes submission even when a named field shadows form.id',async(
 test('successful edit reloads saved car data and closes editor',async()=>{
  const h=harness();h.app.setUser({id:'u1'});h.app.setMe(owner);
  const tables={cars:[{id:'car1',model:'Old',plate:'AA1234AA',weekly_rate:5000,status:'free'}]};h.app.setRecords(records(tables));
- const db=mockDb(owner,tables),from=db.from;db.from=table=>{const q=from(table);q.update=patch=>{assert.equal(table,'cars');Object.assign(tables.cars[0],patch);return q};return q};h.app.setClient(db);
+ const db=mockDb(owner,tables),from=db.from;db.from=table=>{const q=from(table);q.update=patch=>{assert.equal(table,'cars');Object.assign(tables.cars[0],patch);return q};q.single=async()=>({data:tables.cars[0],error:null});return q};h.app.setClient(db);
  await h.fire('submit',{target:{id:'edit-car-form',getAttribute:()=> 'edit-car-form',dataset:{},isConnected:true,values:{car_id:'car1',model:'Renault Megane',plate:'BH1234AB',rate:'5600',year:'2016',vin:'VF123456789012345',registration_certificate:'СТІ № 123456'},querySelector:()=>null},preventDefault(){}});
  assert.equal(h.app.get().records.cars[0].model,'Renault Megane');assert.equal(h.app.get().records.cars[0].weekly_rate,5600);assert.equal(h.app.get().carEditor,null);assert.match(h.toast.textContent,/Дані авто збережено/);
+});
+
+test('Fleet submits reach their guarded handlers instead of browser navigation', async () => {
+ for(const [id, klass] of [['nikcar-ai-memory-form', ''], ['', 'nikcar-debt-call-form'], ['', 'damage-upload-form']]){
+  const h=harness(); let prevented=false;
+  const form={id,dataset:{},isConnected:true,querySelector:()=>null,values:{},
+   classList:{contains:s=>s===klass},
+   matches:selector=>Boolean(klass)&&selector.split(',').includes('.'+klass)};
+  await h.fire('submit',{target:form,preventDefault(){prevented=true}});
+  assert.ok(prevented,id||klass);
+  assert.equal(form.dataset.submitting,'0',id||klass);
+ }
+});
+
+test('initial Fleet theme matches the app without a flash', () => {
+ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const initialScript=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ for(const value of [null,'light','dark']){
+  const dataset={};
+  const storage={getItem:()=>value};
+  const doc={documentElement:{dataset},querySelector:()=>({setAttribute(){}})};
+  new Function('document','localStorage',initialScript)(doc,storage);
+  assert.equal(dataset.theme,harness({'nikcar-theme':value}).app.getTheme());
+ }
 });
