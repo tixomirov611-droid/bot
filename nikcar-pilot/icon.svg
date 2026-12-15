@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="NikCar NC">
 <rect width="256" height="256" rx="48" fill="#101116"/>
-<path d="M39 166 88 75Q94 64 110 64H219Q229 64 222 76L177 170Q173 179 159 179H47Q33 179 39 166Z" fill="none" stroke="#DFFF00" stroke-width="14" stroke-linejoin="round"/>
+<path d="M39 166 88 75Q94 64 110 64H219Q229 64 222 76L177 170Q173 179 159 179H47Q33 179 39 166Z" fill="none" stroke="#D4ED45" stroke-width="14" stroke-linejoin="round"/>
 <path d="M71 151 104 90H123L146 126 163 91H200L188 113H171L152 151H135L112 115 94 151Z" fill="#FFFFFF"/>
 <path d="M169 137H195L186 151H160Z" fill="#FFFFFF"/>
 </svg>
