@@ -436,11 +436,19 @@ test('NikCar Service acid-lime identity is consistent across both themes and app
  const brand=fs.readFileSync(path.join(__dirname,'..','brand-logo.svg'),'utf8');
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'..','manifest.webmanifest'),'utf8'));
- assert.match(css,/--brand-lime:#dfff00/);
+ assert.match(css,/--brand-lime:#D4ED45/i);
  assert.match(css,/:root\[data-theme="dark"\]/);
  assert.match(css,/--bg:#101116/);
  assert.match(css,/--surface:#fff/);
- assert.match(icon,/#DFFF00/);
+ assert.match(icon,/#D4ED45/i);
+ assert.match(brand,/#D4ED45/i);
+ const accessibility=fs.readFileSync(path.join(__dirname,'..','styles','accessibility.css'),'utf8');
+ for (const asset of [css,accessibility,source,icon,brand]) {
+  assert.doesNotMatch(asset,/#dfff00\b/i);
+ }
+ const iconLink = html.match(/href="\.\/(icon\.svg\?v=[\d.]+)"/);
+ assert.ok(iconLink);
+ assert.equal(manifest.icons[0].src,'/'+iconLink[1]);
  assert.match(brand,/NikCar Service/i);
  assert.match(brand,/>SERVICE</);
  assert.match(html,/style\.css\?v=\d+\.\d+\.\d+/);
@@ -452,7 +460,7 @@ test('light mode lime labels remain readable while dark mode retains neon accent
  const css=fs.readFileSync(path.join(__dirname,'..','style.css'),'utf8');
  assert.match(css,/:root:not\(\[data-theme="dark"\]\) \.mobilebar button\.active\{color:#405000\}/);
  assert.match(css,/:root:not\(\[data-theme="dark"\]\) \.auth-intro \.eyebrow\{color:#4c6000\}/);
- assert.match(css,/:root\[data-theme="dark"\] \.mobilebar button\.active\{color:#dfff00\}/);
+ assert.match(css,/:root\[data-theme="dark"\] \.mobilebar button\.active\{color:#D4ED45\}/i);
 });
 
 test('readability pass protects readable text, mobile form sizing and keyboard focus', () => {
