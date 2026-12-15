@@ -62,3 +62,34 @@
  :root[data-theme="dark"] :where(button,a,input,select,textarea,summary,[role="button"]):focus-visible{outline-color:#d4ed45!important}
  @media(max-width:680px){:root[data-theme] .main .line{flex-wrap:wrap;align-items:flex-start}:root[data-theme] .main .card{padding:16px}}
 }
+
+/* Finance hero: a restrained graphite surface with readable lime figures. */
+@media screen {
+ :root[data-theme] .main .dashboard-hero {
+  min-height:180px;padding:clamp(20px,2.5vw,32px);border-radius:20px;
+  border:1px solid #53616b;background:linear-gradient(120deg,#19232d 0%,#222e36 70%,#293b33);
+  box-shadow:0 8px 24px #0002;color:#f0f4f8
+ }
+ :root[data-theme] .main .dashboard-hero h2{color:#f0f4f8;text-shadow:none;font-size:clamp(26px,3vw,40px)}
+ :root[data-theme] .main .dashboard-hero p{color:#c4d0da}
+ :root[data-theme] .main .dashboard-hero .hero-overline{color:#d4ed45}
+ :root[data-theme] .main .dashboard-hero .hero-feature-pills span{background:#26343c;color:#e5edf3;border:1px solid #65737d}
+ :root[data-theme] .main .dashboard-hero .hero-art img{transform:none;box-shadow:0 8px 20px #0003;border-radius:16px;filter:none}
+ :root[data-theme] .main .card.nikcar-income-hero {
+   background:linear-gradient(125deg,#1b2830,#24382f)!important;color:#f0f4f8!important;
+   border:1px solid #63775a!important;border-radius:20px!important;
+   padding:clamp(20px,2.3vw,28px)!important;box-shadow:0 5px 20px #0002!important;
+ }
+ :root[data-theme="light"] .main .card.nikcar-income-hero{background:linear-gradient(125deg,#fff,#edf5e7)!important;color:#18232b!important;border-color:#a9b99a!important}
+ :root[data-theme="dark"] .main .card.nikcar-income-hero .nikcar-income-amount{color:#d4ed45!important}
+ :root[data-theme="light"] .main .card.nikcar-income-hero .nikcar-income-amount{color:#284c14!important}
+ :root[data-theme] .main .nikcar-income-hero .nikcar-income-amount{font-size:clamp(32px,4.4vw,54px)!important;font-weight:800!important;letter-spacing:-.035em;margin:6px 0 16px!important}
+ :root[data-theme] .main .nikcar-income-label{margin-top:14px;font-size:15px;line-height:1.5}
+ :root[data-theme] .main .nikcar-income-caption{font-size:13px;max-width:420px;font-weight:500}
+ :root[data-theme="dark"] .main .nikcar-income-caption{color:#c4d0da}
+ :root[data-theme="light"] .main .nikcar-income-caption{color:#495967}
+ :root[data-theme] .main .nikcar-income-hero:after{display:none}
+ :root[data-theme] .main .nikcar-income-action{background:#d4ed45;color:#172109;border-radius:10px;padding:12px 18px;min-height:44px}
+ :root[data-theme] .main .nikcar-income-action:focus-visible{outline-color:var(--accent-dark)!important}
+ @media(max-width:680px){:root[data-theme] .main .nikcar-income-bottom{align-items:flex-start;flex-wrap:wrap}:root[data-theme] .main .dashboard-hero .hero-art{display:none}}
+}
