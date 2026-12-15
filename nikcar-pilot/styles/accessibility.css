@@ -1,8 +1,8 @@
 /* 5.5: accessible touch, focus and reduced-motion behavior across iOS/Android */
 :where(button,a,input,select,textarea,summary,[role="button"]):focus-visible{
- outline:3px solid #dfff00!important;outline-offset:3px!important;
+ outline:3px solid #D4ED45!important;outline-offset:3px!important;
 }
-:where(button,a,summary,[role="button"]){-webkit-tap-highlight-color:rgba(223,255,0,.2);touch-action:manipulation}
+:where(button,a,summary,[role="button"]){-webkit-tap-highlight-color:rgba(212,237,69,.2);touch-action:manipulation}
 :where(button,a,summary,[role="button"]):disabled{cursor:not-allowed}
 :root[data-theme="dark"] :where(input,select,textarea)::placeholder{color:#b4bab3;opacity:1}
 :root[data-theme="dark"] :where(.small,.muted,.hint){color:var(--muted)}
@@ -23,13 +23,13 @@
 @media screen {
  :root[data-theme="light"] {
   --bg:#f3f5f7;--surface:#ffffff;--ink:#18232b;--muted:#495967;
-  --line:#ccd5dc;--soft:#edf4e2;--accent:#cce936;--accent-dark:#345b12;--bad:#a32435;
+  --line:#ccd5dc;--soft:#edf4e2;--accent:#D4ED45;--accent-dark:#345b12;--bad:#a32435;
   --nk-control:#fff;--nk-control-border:#84919b;--nk-primary-ink:#18230b;
   --nk-good-bg:#e5f4e8;--nk-good:#195a2e;--nk-warn-bg:#fff2d6;--nk-warn:#734300;--nk-bad-bg:#fce8e9;--nk-bad:#9d2636;
  }
  :root[data-theme="dark"] {
   --bg:#101419;--surface:#1b222b;--ink:#f0f4f8;--muted:#b5c1cd;
-  --line:#414e5c;--soft:#263324;--accent:#d4ed45;--accent-dark:#d4ed45;--bad:#ffa9b0;
+  --line:#414e5c;--soft:#263324;--accent:#D4ED45;--accent-dark:#D4ED45;--bad:#ffa9b0;
   --nk-control:#222c36;--nk-control-border:#738291;--nk-primary-ink:#172109;
   --nk-good-bg:#183a29;--nk-good:#a2e7b3;--nk-warn-bg:#44341b;--nk-warn:#ffda91;--nk-bad-bg:#48252e;--nk-bad:#ffc1c8;
  }
@@ -59,7 +59,7 @@
  :root[data-theme] .nikcar-liquid-orb-text{color:#fff;text-shadow:none}
  :root[data-theme] .nikcar-liquid-orb-text strong,:root[data-theme] .nikcar-liquid-orb-text small{background:#172128;padding:2px 9px;border-radius:8px;color:#fff}
  :root[data-theme="light"] :where(button,a,input,select,textarea,summary,[role="button"]):focus-visible{outline-color:#345b12!important}
- :root[data-theme="dark"] :where(button,a,input,select,textarea,summary,[role="button"]):focus-visible{outline-color:#d4ed45!important}
+ :root[data-theme="dark"] :where(button,a,input,select,textarea,summary,[role="button"]):focus-visible{outline-color:#D4ED45!important}
  @media(max-width:680px){:root[data-theme] .main .line{flex-wrap:wrap;align-items:flex-start}:root[data-theme] .main .card{padding:16px}}
 }
 
@@ -72,7 +72,7 @@
  }
  :root[data-theme] .main .dashboard-hero h2{color:#f0f4f8;text-shadow:none;font-size:clamp(26px,3vw,40px)}
  :root[data-theme] .main .dashboard-hero p{color:#c4d0da}
- :root[data-theme] .main .dashboard-hero .hero-overline{color:#d4ed45}
+ :root[data-theme] .main .dashboard-hero .hero-overline{color:#D4ED45}
  :root[data-theme] .main .dashboard-hero .hero-feature-pills span{background:#26343c;color:#e5edf3;border:1px solid #65737d}
  :root[data-theme] .main .dashboard-hero .hero-art img{transform:none;box-shadow:0 8px 20px #0003;border-radius:16px;filter:none}
  :root[data-theme] .main .card.nikcar-income-hero {
@@ -81,7 +81,7 @@
    padding:clamp(20px,2.3vw,28px)!important;box-shadow:0 5px 20px #0002!important;
  }
  :root[data-theme="light"] .main .card.nikcar-income-hero{background:linear-gradient(125deg,#fff,#edf5e7)!important;color:#18232b!important;border-color:#a9b99a!important}
- :root[data-theme="dark"] .main .card.nikcar-income-hero .nikcar-income-amount{color:#d4ed45!important}
+ :root[data-theme="dark"] .main .card.nikcar-income-hero .nikcar-income-amount{color:#D4ED45!important}
  :root[data-theme="light"] .main .card.nikcar-income-hero .nikcar-income-amount{color:#284c14!important}
  :root[data-theme] .main .nikcar-income-hero .nikcar-income-amount{font-size:clamp(32px,4.4vw,54px)!important;font-weight:800!important;letter-spacing:-.035em;margin:6px 0 16px!important}
  :root[data-theme] .main .nikcar-income-label{margin-top:14px;font-size:15px;line-height:1.5}
@@ -89,7 +89,23 @@
  :root[data-theme="dark"] .main .nikcar-income-caption{color:#c4d0da}
  :root[data-theme="light"] .main .nikcar-income-caption{color:#495967}
  :root[data-theme] .main .nikcar-income-hero:after{display:none}
- :root[data-theme] .main .nikcar-income-action{background:#d4ed45;color:#172109;border-radius:10px;padding:12px 18px;min-height:44px}
+ :root[data-theme] .main .nikcar-income-action{background:#D4ED45;color:#172109;border-radius:10px;padding:12px 18px;min-height:44px}
  :root[data-theme] .main .nikcar-income-action:focus-visible{outline-color:var(--accent-dark)!important}
  @media(max-width:680px){:root[data-theme] .main .nikcar-income-bottom{align-items:flex-start;flex-wrap:wrap}:root[data-theme] .main .dashboard-hero .hero-art{display:none}}
+}
+
+/* One brand lime in every FLEET screen; semantic status colors remain independent. */
+@media screen {
+ :root { --nikcar-lime:#D4ED45; --nikcar-lime-ink:#172109; }
+ :root[data-theme] { --accent:var(--nikcar-lime); }
+ :root[data-theme="dark"] { --accent-dark:var(--nikcar-lime); }
+ :root[data-theme] :is(.nav,.mobilebar) button.active { background:var(--nikcar-lime)!important;color:var(--nikcar-lime-ink)!important;box-shadow:none; }
+ :root[data-theme] :is(.nav,.mobilebar) button.active span {color:var(--nikcar-lime-ink)!important}
+ :root[data-theme] .main .btn:not(.secondary):not(.danger), :root[data-theme] .main .nikcar-income-action {background:var(--nikcar-lime)!important;border-color:var(--nikcar-lime)!important;color:var(--nikcar-lime-ink)!important;}
+ :root[data-theme] .main .btn:not(.secondary):not(.danger):hover, :root[data-theme] .main .nikcar-income-action:hover {filter:none;box-shadow:0 0 0 2px var(--nk-control-border);}
+ :root[data-theme] .main .nikcar-liquid-fill{background:var(--nikcar-lime)}
+ :root[data-theme] .main .dashboard-hero .hero-live-dot{background:var(--nikcar-lime)}
+ :root[data-theme="dark"] .main .card.nikcar-income-hero .nikcar-income-amount{color:var(--nikcar-lime)!important}
+ :root[data-theme="light"] .main .card.nikcar-income-hero .nikcar-income-amount{color:var(--ink)!important}
+ :root[data-theme="light"] .main .nikcar-accountant-layout .metric:first-child :is(.metric-value,.small){color:var(--ink)!important}
 }
