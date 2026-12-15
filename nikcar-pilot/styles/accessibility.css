@@ -18,3 +18,47 @@
  .main :where(pre,code){overflow-wrap:anywhere}
  .main :where(a){overflow-wrap:anywhere}
 }
+
+/* NIKCAR readable console — semantic contrast, screen only. */
+@media screen {
+ :root[data-theme="light"] {
+  --bg:#f3f5f7;--surface:#ffffff;--ink:#18232b;--muted:#495967;
+  --line:#ccd5dc;--soft:#edf4e2;--accent:#cce936;--accent-dark:#345b12;--bad:#a32435;
+  --nk-control:#fff;--nk-control-border:#84919b;--nk-primary-ink:#18230b;
+  --nk-good-bg:#e5f4e8;--nk-good:#195a2e;--nk-warn-bg:#fff2d6;--nk-warn:#734300;--nk-bad-bg:#fce8e9;--nk-bad:#9d2636;
+ }
+ :root[data-theme="dark"] {
+  --bg:#101419;--surface:#1b222b;--ink:#f0f4f8;--muted:#b5c1cd;
+  --line:#414e5c;--soft:#263324;--accent:#d4ed45;--accent-dark:#d4ed45;--bad:#ffa9b0;
+  --nk-control:#222c36;--nk-control-border:#738291;--nk-primary-ink:#172109;
+  --nk-good-bg:#183a29;--nk-good:#a2e7b3;--nk-warn-bg:#44341b;--nk-warn:#ffda91;--nk-bad-bg:#48252e;--nk-bad:#ffc1c8;
+ }
+ :root[data-theme] body{background:var(--bg);color:var(--ink);line-height:1.55}
+ :root[data-theme] :is(.sidebar,.top,.mobilebar,.more-sheet,.auth-box){background:var(--surface);color:var(--ink);border-color:var(--line)}
+ :root[data-theme] .main :is(.card,.metric,.nikcar-fold-card,.panel):not(.nikcar-liquid-card){background:var(--surface);color:var(--ink);border-color:var(--line);border-radius:16px;box-shadow:0 3px 12px #0000000c}
+ :root[data-theme] .main :is(h1,h2,h3,h4){color:var(--ink);font-weight:750}
+ :root[data-theme] .main :is(.small,.note,.muted,.hint){color:var(--muted);font-size:13px;line-height:1.5}
+ :root[data-theme] .main :is(.metric-value,.rate){color:var(--ink);font-variant-numeric:tabular-nums}
+ :root[data-theme] .main :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea){background:var(--nk-control);color:var(--ink);border:1px solid var(--nk-control-border);border-radius:10px}
+ :root[data-theme] .main :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
+ :root[data-theme] .main .field{color:var(--ink);font-size:13px}
+ :root[data-theme] .main .btn:not(.secondary):not(.danger){background:var(--accent);color:var(--nk-primary-ink);border-color:var(--accent);font-weight:750}
+ :root[data-theme] .main .btn.secondary{background:var(--nk-control);color:var(--ink);border-color:var(--nk-control-border)}
+ :root[data-theme] .main .btn.danger{background:var(--nk-bad-bg);color:var(--nk-bad);border-color:var(--nk-bad)}
+ :root[data-theme] .main .btn:not(:disabled):hover{filter:brightness(.94)}
+ :root[data-theme] .main .line{border-color:var(--line)}
+ :root[data-theme] .main :is(.tag,.banner){background:var(--nk-good-bg);color:var(--nk-good);border-color:var(--line)}
+ :root[data-theme] .main :is(.tag.warn,.banner.warning){background:var(--nk-warn-bg);color:var(--nk-warn)}
+ :root[data-theme] .main .tag.danger{background:var(--nk-bad-bg);color:var(--nk-bad)}
+ :root[data-theme] :is(.nav,.mobilebar) button:not(.active){color:var(--muted)}
+ :root[data-theme] :is(.nav,.mobilebar) button.active{background:var(--soft);color:var(--accent-dark);box-shadow:inset 3px 0 var(--accent-dark)}
+ :root[data-theme] .main .nik-doc-summary{background:var(--surface);color:var(--ink);border-color:var(--line);padding:15px}
+ :root[data-theme] .main .nik-doc-content{background:var(--surface);color:var(--ink);border-color:var(--line)}
+ :root[data-theme] .main .nik-doc-content details.card{box-shadow:none}
+ :root[data-theme] .main .nikcar-liquid-card :is(h1,h2,h3,.small,.note,.metric-value){color:#f0f4f8}
+ :root[data-theme] .nikcar-liquid-orb-text{color:#fff;text-shadow:none}
+ :root[data-theme] .nikcar-liquid-orb-text strong,:root[data-theme] .nikcar-liquid-orb-text small{background:#172128;padding:2px 9px;border-radius:8px;color:#fff}
+ :root[data-theme="light"] :where(button,a,input,select,textarea,summary,[role="button"]):focus-visible{outline-color:#345b12!important}
+ :root[data-theme="dark"] :where(button,a,input,select,textarea,summary,[role="button"]):focus-visible{outline-color:#d4ed45!important}
+ @media(max-width:680px){:root[data-theme] .main .line{flex-wrap:wrap;align-items:flex-start}:root[data-theme] .main .card{padding:16px}}
+}
