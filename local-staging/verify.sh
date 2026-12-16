@@ -38,7 +38,17 @@ assert call('/rest/v1/nikcar_weekly_rent','PATCH')[0]==403
 assert b'TEST-01' in call('/rest/v1/cars')[1]
 assert b'supabase.co/' not in call('/app.js')[1]
 assert b'TAXI' in call('/taxi')[1]
+assert call('/reminders')[0]==200
+assert call('/rest/v1/rpc/nikcar_debt_calls_overview_v1','POST','https://example.invalid')[0]==403
+rpc=base+'/rest/v1/rpc/nikcar_debt_calls_overview_v1'
+req=http.Request(rpc,method='POST',headers={'Origin':base,'Content-Type':'application/json'},
+  data=json.dumps(dict(p_days=30,p_limit=60,p_outcome='all')).encode())
+with local.open(req,timeout=5) as response:
+    overview=json.load(response)
+    assert 'followstats' in overview
+    assert all(x['outstanding']>0 for x in overview['followups'])
 PY
+compose exec -T fleet-db psql -X -U postgres -d fleet_fixture -v ON_ERROR_STOP=1 < reminders.test.sql
 # Rehearse restore in fresh disposable databases only. Never restore over a source.
 for app in fleet taxi; do
   service=$app-db
@@ -47,7 +57,7 @@ for app in fleet taxi; do
   run() { compose exec -T "$service" "$@"; }
   [[ $(run psql -U postgres -Atq -d "$db" -c 'select current_database()') == "$db" ]]
   if [[ $app == fleet ]]; then
-    query="select count(*),sum(amount_due),sum(paid_amount) from nikcar_weekly_rent; select count(*) from cars; select count(*) from pg_policies where tablename='cars'; select has_table_privilege('fleet_viewer','payment_claims','INSERT');"
+    query="select count(*),sum(amount_due),sum(paid_amount) from nikcar_weekly_rent; select count(*) from cars; select count(*),sum(outstanding) from reminder_fixture.queue; select count(*) from pg_policies where tablename='cars'; select has_table_privilege('fleet_viewer','payment_claims','INSERT');"
   else
     query="select count(*),coalesce(sum(base_price),0) from nikcar_taxi.orders; select count(*) from nikcar_taxi.settings; select count(*) from nikcar_taxi.users;"
   fi

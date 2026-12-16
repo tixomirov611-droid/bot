@@ -51,3 +51,102 @@ insert into rental_requests(id,car_id,driver_id,status,created_at,handed_over_at
  ('00000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000002','approved',now()-interval '10 days',now()-interval '9 days');
 insert into nikcar_weekly_rent(id,rental_id,driver_id,car_id,week_start,due_at,gross,discount,amount_due,paid_amount,status,created_at)
  select gen_random_uuid(),id,driver_id,car_id,date_trunc('week',current_date)::date,current_date+6,5500,0,5500,0,'pending',now() from rental_requests;
+
+-- P1.1: offline FLEET only. Never run this fixture against a hosted project.
+begin;
+do $$ begin
+ if current_database() <> 'fleet_fixture' then raise exception 'fixture DB required'; end if;
+end $$;
+create schema reminder_fixture;
+-- Each decision identifies one approved net opening OR one exact weekly charge.
+-- Unreviewed source rows have no decision and cannot generate a reminder.
+create table reminder_fixture.decisions (
+ id uuid primary key default gen_random_uuid(), rental_id uuid not null,
+ driver_id uuid not null, car_id uuid not null, weekly_id uuid, resolved_dispute_seq bigint,
+ first_active_week date not null check(extract(isodow from first_active_week)=1),
+ state text not null check(state in ('active','held_for_review','disputed','closed','paid','archived')),
+ unique nulls not distinct(rental_id,weekly_id)
+);
+create table reminder_fixture.calls (
+ seq bigint generated always as identity primary key, debt_id uuid not null references reminder_fixture.decisions,
+ created_at timestamptz not null default now(), staff_profile_id uuid, outcome text not null,
+ promised_amount numeric(16,2) check(promised_amount>=0), follow_up_at timestamptz, note text
+);
+-- Use posted net balances. Do not subtract a claim or carry credit a second time.
+-- Fail closed on ambiguous joins, stale identities, invalid balances or a status change.
+create view reminder_fixture.eligible as
+with targets as (
+ select id weekly_id,rental_id,driver_id,car_id,week_start,amount_due due,paid_amount paid,status
+ from public.nikcar_weekly_rent
+ union all
+ select null::uuid,rental_id,driver_id,car_id,null::date,amount,paid_amount,'opening'
+ from public.nikcar_rent_opening_balances
+), checked as (
+ select d.id,d.rental_id,d.driver_id,d.car_id,d.first_active_week,d.weekly_id,
+        t.week_start,t.due,t.paid,t.status,r.status contract_status,r.returned_at,r.handed_over_at,
+        (t.driver_id=d.driver_id and t.car_id=d.car_id and r.driver_id=d.driver_id and r.car_id=d.car_id) matched,
+        count(*) over (partition by d.id) matches
+ from reminder_fixture.decisions d
+ join targets t on t.rental_id=d.rental_id and t.weekly_id is not distinct from d.weekly_id
+ join public.rental_requests r on r.id=d.rental_id
+ where d.state='active'
+)
+select id debt_id,rental_id,driver_id,car_id,weekly_id,(due-paid)::numeric(16,2) outstanding
+from checked where matches=1 and matched and contract_status='approved'
+ and handed_over_at<=now() and returned_at is null
+ and due>paid and paid>=0 and due<100000000000000 and due=round(due,2) and paid=round(paid,2)
+ and first_active_week<=(now() at time zone 'Europe/Kyiv')::date
+ and ((weekly_id is null and status='opening' and week_start is null)
+ or (weekly_id is not null and status in ('pending','overdue')
+     and week_start between first_active_week and (now() at time zone 'Europe/Kyiv')::date));
+
+-- Rank before filtering: a dispute, cancellation or missing next date suppresses old calls.
+create view reminder_fixture.queue as
+with latest as (
+ select distinct on (debt_id) * from reminder_fixture.calls
+ order by debt_id,created_at desc,seq desc
+)
+select e.*,l.follow_up_at,l.outcome,
+ case when l.outcome='promised' and l.promised_amount is not null
+      then least(l.promised_amount,e.outstanding) end promised_amount
+from latest l join reminder_fixture.eligible e using(debt_id)
+join reminder_fixture.decisions d on d.id=e.debt_id
+where l.follow_up_at is not null and l.outcome in ('promised','no_answer','contacted','other')
+  and not exists (
+    select 1 from reminder_fixture.calls dispute
+    where dispute.debt_id=e.debt_id and dispute.outcome='disputed'
+      and dispute.seq>coalesce(d.resolved_dispute_seq,0)
+  );
+
+-- Match the existing FLEET debt-call screen. History filters cannot resurrect reminders.
+create function public.nikcar_debt_calls_overview_v1(p_days integer,p_outcome text,p_limit integer)
+returns jsonb language sql stable security definer set search_path='' as $$
+ with history as (
+  select c.*,d.driver_id from reminder_fixture.calls c join reminder_fixture.decisions d on d.id=c.debt_id
+  where (p_days is null or c.created_at>=now()-make_interval(days=>p_days))
+    and (p_outcome='all' or c.outcome=p_outcome)
+ ), q as (select * from reminder_fixture.queue)
+ select jsonb_build_object(
+  'rows',coalesce((select jsonb_agg(h order by created_at desc,seq desc) from
+    (select * from history order by created_at desc,seq desc limit least(100,greatest(0,p_limit))) h),'[]'::jsonb),
+  'stats',(select jsonb_build_object('total',count(*),'no_answer',count(*) filter(where outcome='no_answer'),
+    'promised',count(*) filter(where outcome='promised'),'promised_amount',coalesce(sum(promised_amount) filter(where outcome='promised'),0)) from history),
+  'followups',coalesce((select jsonb_agg(f order by follow_up_at,debt_id) from
+    (select * from q order by follow_up_at,debt_id limit 100) f),'[]'::jsonb),
+  'followstats',(select jsonb_build_object('due',count(*) filter(where follow_up_at<=now()),
+    'upcoming',count(*) filter(where follow_up_at>now()),'promises',count(*) filter(where outcome='promised'),
+    'promised_sum',coalesce(sum(promised_amount),0),'outstanding_sum',coalesce(sum(outstanding),0)) from q))
+$$;
+revoke all on function public.nikcar_debt_calls_overview_v1(integer,text,integer) from public;
+grant execute on function public.nikcar_debt_calls_overview_v1(integer,text,integer) to fleet_viewer;
+
+with reviewed as (
+ insert into reminder_fixture.decisions(rental_id,driver_id,car_id,weekly_id,first_active_week,state)
+ select rental_id,driver_id,car_id,id,week_start,'active' from public.nikcar_weekly_rent
+ where rental_id='00000000-0000-4000-8000-000000000005'
+ returning id
+)
+insert into reminder_fixture.calls(debt_id,outcome,follow_up_at)
+select id,'contacted',now()+interval '1 day' from reviewed;
+notify pgrst,'reload schema';
+commit;

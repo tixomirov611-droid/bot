@@ -1,5 +1,6 @@
 """Loopback-only adapter for the existing FLEET frontend and TAXI order engine."""
 import os
+import json
 import re
 from pathlib import Path
 from http.client import HTTPConnection
@@ -19,6 +20,7 @@ if (fleet/"config.js").exists():
 index=(fleet/"index.html").read_text()
 index="\n".join(line for line in index.splitlines() if "https://" not in line and "manifest.webmanifest" not in line)
 index=index.replace("./config.js?v=0.12.0","/sdk.js").replace("<body>", """<body>
+<a href="/reminders" style="position:fixed;bottom:39px;right:10px;z-index:9999;background:#1B222B;color:#D4ED45;padding:8px;border-radius:8px;font:bold 12px system-ui">Нагадування про оренду</a>
 <a href="/taxi" style="position:fixed;bottom:6px;right:10px;z-index:9999;background:#D4ED45;color:#101419;padding:8px;border-radius:8px;font:bold 12px system-ui">STAGING · Тестові дані · TAXI ↗</a>
 <script>window.NIKCAR_SUPABASE={url:location.origin,redirectUrl:location.origin,publishableKey:'fixture'}</script>""")
 source=(fleet/"app.js").read_text()
@@ -45,6 +47,7 @@ replace_block("const {data,error}=await sb.rpc('nikcar_lifetime_rental_income')"
  const {data:claims,error}=await sb.from('payment_claims').select('amount').eq('status','confirmed').like('driver_note','[rent]%');
  const data=(claims||[]).reduce((n,p)=>n+Math.round(p.amount*100),0)/100;
 """)
+source=source.replace("за останнім записом кожного водія", "за останнім записом кожного боргу")
 assets={"style.css","icon.svg","fleet-hero.svg","styles/accessibility.css","modules/diagnostics.js","modules/upload-retry.js","guide.js","gps-demo.js"}
 
 @app.before_request
@@ -116,3 +119,52 @@ def orders():
 <a href="/">← FLEET</a><h1>TAXI · STAGING</h1><p>Тестовий маршрут А → Б · 7 км. Тарифи умовні. Telegram та оплати вимкнені. Після зупинки бази тестові записи зникнуть.</p>
 <form method="post"><button>Створити тестове замовлення</button></form>
 <h2>Останні замовлення</h2>{% for id,km,price,status in rows %}<article>{{id}} · {{km}} км · {{price}} грн · {{status}}</article>{% else %}<p>Замовлень ще немає.</p>{% endfor %}</html>""",rows=rows)
+
+# Only this read-only RPC is exposed. Never forward arbitrary function names.
+def reminder_overview(filters):
+    conn=HTTPConnection("rest",3000,timeout=4)
+    try:
+        conn.request("POST","/rpc/nikcar_debt_calls_overview_v1",
+                     json.dumps(filters),{"Content-Type":"application/json"})
+        response=conn.getresponse()
+        if response.status!=200: abort(503)
+        return json.loads(response.read())
+    finally:
+        conn.close()
+
+@app.post("/rest/v1/rpc/nikcar_debt_calls_overview_v1")
+def call_history():
+    fields=request.get_json()
+    if not isinstance(fields,dict) or set(fields)!={"p_days","p_outcome","p_limit"}: abort(400)
+    if fields["p_days"] not in (None,7,30,90) or fields["p_limit"]!=60: abort(400)
+    if fields["p_outcome"] not in ("all","promised","contacted","other","no_answer","disputed"): abort(400)
+    return jsonify(reminder_overview(fields))
+
+@app.get("/reminders")
+def reminders():
+    from datetime import datetime,timezone
+    from decimal import Decimal
+    from zoneinfo import ZoneInfo
+    data=reminder_overview(dict(p_days=30,p_limit=60,p_outcome="all"))
+    def uah(value):
+        return format(Decimal(str(value)),",.2f").replace(","," ").replace(".",",")+" ₴"
+    for row in data["followups"]:
+        when=datetime.fromisoformat(row["follow_up_at"])
+        row["date"]=when.astimezone(ZoneInfo("Europe/Kyiv")).strftime("%d.%m.%Y · %H:%M")
+        row["due"]=when<=datetime.now(timezone.utc)
+    return render_template_string("""<!doctype html><html lang="uk"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Оренда · FLEET STAGING</title>
+<style>body{margin:5vh auto;padding:18px;max-width:720px;background:#101419;color:#F0F4F8;font:16px/1.5 system-ui}
+a,strong{color:#D4ED45}header,article{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+article,section{padding:18px;border-radius:14px;background:#1B222B;margin:14px 0}
+small,p{color:#B5C1CD}h1{font-size:clamp(22px,5vw,34px)}strong{font-size:22px}a{padding:8px 0}</style>
+<header><a href="/">← FLEET</a><small>STAGING · Тестові дані</small></header>
+<h1>Нагадування про оренду</h1>
+<section><small>До сплати за нагадуваннями</small><br><strong>{{uah(stats.outstanding_sum)}}</strong>
+<div>До дзвінка · {{stats.due}} &nbsp; Заплановано · {{stats.upcoming}}</div></section>
+{% for item in rows %}<article><div><b>{{'Час зателефонувати' if item.due else 'Заплановано'}} · {{item.date}}</b>
+<br><small>Договір …{{item.rental_id[-8:]}} · {{'Тиждень' if item.weekly_id else 'Вхідний залишок'}} · …{{item.debt_id[-8:]}}</small></div>
+<strong>{{uah(item.outstanding)}}</strong></article>
+{% else %}<p>Активних нагадувань немає.</p>{% endfor %}
+<p>Час за Києвом. Показано до 100 записів. Спірні й погашені борги виключено. Повідомлення не надсилаються.</p>
+<a href="/reminders">Оновити залишки</a></html>""",stats=data["followstats"],rows=data["followups"],uah=uah)

@@ -24,3 +24,22 @@ needs internet access for images, the existing Python dependencies and a hash-ch
   the synthetic owner. Use only test data.
 - The hosted v085 test site points at the production FLEET project. Never target it
   for test mutations. Hosted TAXI isolation remains unverified.
+
+## P1.1 · rental reminders
+
+[Reminder list](http://127.0.0.1:18761/reminders) and the FLEET call history RPC
+use the same read-only queue. One decision addresses one weekly charge or an
+opening balance on an exact contract, driver and car. Only approved net targets
+may enter. Do not put a week already included in the opening into the active set.
+An unknown identity, missing approval, disputed call without explicit resolution,
+closed balance or nonpositive remainder produces no reminder. Prior calls remain
+in history. Pending claims do not count. The posted paid amount already includes
+allocations. Do not subtract claims again. Excess remains unallocated.
+
+The queue is calculated on request. The list is not a sender. Scheduled calls
+are not automatically generated from the due date. Real deployments would need
+the native authorization model, verified allocation snapshot and a final
+eligibility check at dispatch. No production SQL is installed by this work.
+Run bash verify.sh for SQL rollback scenarios, HTTP checks and restore checks.
+New clusters load fleet.sql automatically. For an older ephemeral cluster,
+preserve any needed test fixtures before rebuilding. Never load real data.
