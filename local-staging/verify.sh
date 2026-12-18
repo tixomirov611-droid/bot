@@ -49,6 +49,7 @@ with local.open(req,timeout=5) as response:
     assert all(x['outstanding']>0 for x in overview['followups'])
 PY
 compose exec -T fleet-db psql -X -U postgres -d fleet_fixture -v ON_ERROR_STOP=1 < reminders.test.sql
+compose exec -T fleet-db psql -X -U postgres -d fleet_fixture -v ON_ERROR_STOP=1 < dispatch.test.sql
 # Rehearse restore in fresh disposable databases only. Never restore over a source.
 for app in fleet taxi; do
   service=$app-db
@@ -57,7 +58,7 @@ for app in fleet taxi; do
   run() { compose exec -T "$service" "$@"; }
   [[ $(run psql -U postgres -Atq -d "$db" -c 'select current_database()') == "$db" ]]
   if [[ $app == fleet ]]; then
-    query="select count(*),sum(amount_due),sum(paid_amount) from nikcar_weekly_rent; select count(*) from cars; select count(*),sum(outstanding) from reminder_fixture.queue; select count(*) from pg_policies where tablename='cars'; select has_table_privilege('fleet_viewer','payment_claims','INSERT');"
+    query="select count(*),sum(amount_due),sum(paid_amount) from nikcar_weekly_rent; select count(*) from cars; select count(*),sum(outstanding) from reminder_fixture.queue; select count(*),sum(outstanding) from reminder_fixture.simulations; select count(*) from reminder_fixture.dispatch_candidates; select count(*) from pg_policies where tablename='cars'; select has_table_privilege('fleet_viewer','payment_claims','INSERT');"
   else
     query="select count(*),coalesce(sum(base_price),0) from nikcar_taxi.orders; select count(*) from nikcar_taxi.settings; select count(*) from nikcar_taxi.users;"
   fi
@@ -68,6 +69,10 @@ for app in fleet taxi; do
   run pg_dump -U postgres -Fc -d "$db" | run pg_restore -U postgres --exit-on-error --single-transaction -d "$dest"
   [[ -n "$before" && "$before" == "$(manifest "$dest")" && "$before" == "$(manifest "$db")" ]]
   if [[ $app == fleet ]]; then [[ "$before" == *f ]]; fi
+  if [[ $app == fleet ]]; then
+    python3 dispatch.race.py "$dest"
+    [[ $(manifest "$db") == "$before" ]]
+  fi
   run dropdb -U postgres "$dest"
   trap - EXIT
   echo "$app: synthetic recovery and source comparison passed"

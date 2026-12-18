@@ -150,3 +150,82 @@ insert into reminder_fixture.calls(debt_id,outcome,follow_up_at)
 select id,'contacted',now()+interval '1 day' from reviewed;
 notify pgrst,'reload schema';
 commit;
+
+-- P1.1: private local simulation. No external delivery or public RPC.
+begin;
+do $$ begin
+ if current_database() <> 'fleet_fixture' then raise exception 'fixture DB required'; end if;
+end $$;
+
+create table reminder_fixture.simulations (
+ debt_id uuid not null, follow_up_at timestamptz not null, call_seq bigint not null unique,
+ rental_id uuid not null, driver_id uuid not null, car_id uuid not null, weekly_id uuid,
+ outstanding numeric(16,2) not null check(outstanding>0),
+ simulated_at timestamptz not null default clock_timestamp(),
+ primary key(debt_id,follow_up_at)
+);
+
+-- A candidate is a scheduling identity only. Never trust a cached balance.
+create view reminder_fixture.dispatch_candidates as
+select q.debt_id,q.rental_id,q.driver_id,q.car_id,q.weekly_id,
+       q.follow_up_at,c.seq call_seq,d.first_active_week
+from reminder_fixture.queue q
+join reminder_fixture.decisions d on d.id=q.debt_id
+cross join lateral (
+ select seq from reminder_fixture.calls where debt_id=q.debt_id
+ order by created_at desc,seq desc limit 1
+) c
+where q.follow_up_at<=statement_timestamp()
+ and not exists (
+  select 1 from reminder_fixture.simulations s
+  where s.call_seq=c.seq or (s.debt_id=q.debt_id and s.follow_up_at=q.follow_up_at)
+ );
+
+create function reminder_fixture.simulate_one(p reminder_fixture.dispatch_candidates)
+returns text language plpgsql volatile security invoker set search_path='' as $$
+declare
+ latest bigint;
+ amount numeric;
+begin
+ if current_setting('transaction_isolation') <> 'read committed' then
+  raise exception 'fresh read committed snapshot required';
+ end if;
+ if p.follow_up_at is null or p.follow_up_at>clock_timestamp() then return 'not_due'; end if;
+ -- Serialize competing attempts. The FK on calls also makes a new call wait
+ -- behind this decision lock. Read the latest history again after any wait.
+ perform 1 from reminder_fixture.decisions d
+ where d.id=p.debt_id and d.rental_id=p.rental_id and d.driver_id=p.driver_id
+ and d.car_id=p.car_id and d.weekly_id is not distinct from p.weekly_id
+ and d.first_active_week=p.first_active_week for update;
+ if not found then return 'stale'; end if;
+ if exists(select from reminder_fixture.simulations s where s.call_seq=p.call_seq
+           or (s.debt_id=p.debt_id and s.follow_up_at=p.follow_up_at)) then
+  return 'duplicate';
+ end if;
+ perform 1 from public.rental_requests where id=p.rental_id for share;
+ if p.weekly_id is null then
+  perform 1 from public.nikcar_rent_opening_balances where rental_id=p.rental_id for share;
+ else
+  perform 1 from public.nikcar_weekly_rent where rental_id=p.rental_id and id=p.weekly_id for share;
+ end if;
+ perform 1 from reminder_fixture.calls where debt_id=p.debt_id order by seq for share;
+ select seq into latest from reminder_fixture.calls where debt_id=p.debt_id
+ order by created_at desc,seq desc limit 1;
+ if latest is distinct from p.call_seq then return 'stale'; end if;
+ -- Re-evaluate eligibility and amount after locking, including payment or dispute
+ -- committed while this attempt was waiting. Only the database writes a result.
+ select q.outstanding into amount from reminder_fixture.queue q
+ where q.debt_id=p.debt_id and q.follow_up_at=p.follow_up_at
+ and q.rental_id=p.rental_id and q.driver_id=p.driver_id and q.car_id=p.car_id
+ and q.weekly_id is not distinct from p.weekly_id and q.outstanding>0;
+ if not found then return 'suppressed'; end if;
+ insert into reminder_fixture.simulations
+ (debt_id,follow_up_at,call_seq,rental_id,driver_id,car_id,weekly_id,outstanding)
+ values(p.debt_id,p.follow_up_at,p.call_seq,p.rental_id,p.driver_id,p.car_id,p.weekly_id,amount)
+ on conflict do nothing;
+ if not found then return 'duplicate'; end if;
+ return 'simulated';
+end $$;
+revoke all on function reminder_fixture.simulate_one(reminder_fixture.dispatch_candidates) from public;
+create index calls_latest on reminder_fixture.calls(debt_id,created_at desc,seq desc);
+commit;

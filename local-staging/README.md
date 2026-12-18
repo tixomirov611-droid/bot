@@ -43,3 +43,24 @@ eligibility check at dispatch. No production SQL is installed by this work.
 Run bash verify.sh for SQL rollback scenarios, HTTP checks and restore checks.
 New clusters load fleet.sql automatically. For an older ephemeral cluster,
 preserve any needed test fixtures before rebuilding. Never load real data.
+
+## P1.1 · simulate a due reminder
+
+Run `bash simulate.sh` for one local batch of at most 50 due reminders.
+The only effect is a record in reminder_fixture.simulations. Nothing is sent.
+An operator's call task remains open. The next run skips recorded occurrences.
+Only the private fixture database session can execute this function.
+
+The scheduler captures identifiers and the appointment time, never an amount.
+After locking the reviewed decision, contract, charge and call history, the
+worker rechecks the latest call and current queue in READ COMMITTED. Stale
+selections and settled or disputed balances produce no record. The recorded
+balance reflects intervening partial payments. Keys cover both the call sequence
+and the debt plus timestamp. A new call with a new appointment is independent.
+A rollback allows retry. A lost response after commit cannot create a second row.
+The journal is local to this ephemeral cluster and is lost when it is discarded.
+
+`bash verify.sh` exercises rollback cases, then runs concurrent sessions on a
+throwaway restored copy. It checks competing commits, a paid balance, a dispute
+and a replay after acknowledgement loss. These tests cover only database
+simulation. They provide no guarantee of delivery to any external service.
