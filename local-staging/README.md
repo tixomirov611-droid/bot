@@ -64,3 +64,18 @@ The journal is local to this ephemeral cluster and is lost when it is discarded.
 throwaway restored copy. It checks competing commits, a paid balance, a dispute
 and a replay after acknowledgement loss. These tests cover only database
 simulation. They provide no guarantee of delivery to any external service.
+
+## P1.1 · Monday cutover regression
+
+The verifier runs the Monday scenario inside a rollback transaction on the
+disposable FLEET restore. PostgreSQL uses UTC while the fixture computes the
+boundary in Europe/Kyiv. A missing historical week and the next future week
+are present in the generated input. Only the new current week accrues.
+The approved opening already includes a historical payment. The fixture
+blocks its replay by claim ID, even when its confirmation time equals cutover.
+A new partial payment settles the opening first. Three further refreshes
+preserve the weekly row, the reminder amount and historical allocations.
+
+This exercise uses a synthetic refresh function with explicit candidate weeks
+and the staging reminder queue. The hosted accrual generator and reconciliation
+functions require a separate acceptance run on a protected restore.

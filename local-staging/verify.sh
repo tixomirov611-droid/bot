@@ -70,6 +70,8 @@ for app in fleet taxi; do
   [[ -n "$before" && "$before" == "$(manifest "$dest")" && "$before" == "$(manifest "$db")" ]]
   if [[ $app == fleet ]]; then [[ "$before" == *f ]]; fi
   if [[ $app == fleet ]]; then
+    run psql -X -U postgres -d "$dest" -v ON_ERROR_STOP=1 -c "set time zone 'UTC'" -f - < cutover-monday.test.sql
+    [[ $(manifest "$dest") == "$before" ]]
     python3 dispatch.race.py "$dest"
     [[ $(manifest "$db") == "$before" ]]
   fi
