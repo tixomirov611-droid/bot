@@ -1,0 +1,11 @@
+create role taxi_local login password 'fixture_only';
+create schema nikcar_taxi;
+set search_path=nikcar_taxi;
+create table settings(key text primary key,value numeric);
+insert into settings values ('day_base',100),('day_per_km',10),('day_included_km',2),('night_base',120),('night_per_km',12);
+create table users(user_id bigint primary key,username text,lang text,phone text,updated_at timestamptz default now());
+create table drivers(user_id bigint primary key,approved boolean,phone text,car_model text,car_plate text);
+create table orders(id text primary key,type text,status text,client_id bigint,client_username text,client_phone text,scheduled_at timestamptz,base_price numeric,km numeric,passengers int,origin jsonb,destination jsonb,meta jsonb,created_at timestamptz default now(),driver_id bigint,dispatch_message_id bigint,accepted_at timestamptz,on_site_at timestamptz,on_route_at timestamptz,done_at timestamptz,wait_minutes int,wait_fee numeric default 0);
+grant usage on schema nikcar_taxi to taxi_local;
+grant select on all tables in schema nikcar_taxi to taxi_local;
+grant insert,update on orders,users to taxi_local;

@@ -1,0 +1,60 @@
+name: nikcar-local
+x-pg: &pg
+  image: postgres:17-alpine
+  tmpfs: ["/var/lib/postgresql/data"]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+    interval: 2s
+    timeout: 3s
+    retries: 20
+services:
+  fleet-db:
+    <<: *pg
+    networks: [fleet]
+    environment: {POSTGRES_DB: fleet_fixture, POSTGRES_PASSWORD: local_bootstrap}
+    volumes: ["./fleet.sql:/docker-entrypoint-initdb.d/fixture.sql:ro"]
+  taxi-db:
+    <<: *pg
+    networks: [taxi]
+    environment: {POSTGRES_DB: taxi_fixture, POSTGRES_PASSWORD: local_bootstrap}
+    volumes: ["./taxi.sql:/docker-entrypoint-initdb.d/fixture.sql:ro"]
+  rest:
+    image: postgrest/postgrest:v12.2.12
+    depends_on:
+      fleet-db: {condition: service_healthy}
+    networks: [fleet]
+    environment:
+      PGRST_DB_URI: postgres://api_local:fixture_only@fleet-db:5432/fleet_fixture
+      PGRST_DB_ANON_ROLE: fleet_viewer
+      PGRST_DB_SCHEMAS: public
+  web:
+    build: {context: .., dockerfile: local-staging/Dockerfile}
+    image: nikcar-local:dev
+    depends_on:
+      taxi-db: {condition: service_healthy}
+      rest: {condition: service_started}
+    networks: [fleet,taxi]
+    command: ["gunicorn","--bind","unix:/run/nikcar/app.sock","--workers","1","--threads","6","gateway:app"]
+    volumes: ["socket:/run/nikcar"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  ingress:
+    image: python:3.13-slim
+    depends_on: [web]
+    networks: [entry]
+    command: ["python","-I","/ingress.py"]
+    user: "65534"
+    volumes: ["socket:/run/nikcar:ro","./ingress.py:/ingress.py:ro"]
+    ports: ["127.0.0.1:18761:8000"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  socket:
+networks:
+  entry: {}
+  fleet: {internal: true}
+  taxi: {internal: true}

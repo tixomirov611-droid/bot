@@ -1,0 +1,14 @@
+**
+!taxi-staging/app.py
+!taxi-staging/requirements.txt
+!local-staging/*.py
+!nikcar-pilot/index.html
+!nikcar-pilot/app.js
+!nikcar-pilot/style.css
+!nikcar-pilot/icon.svg
+!nikcar-pilot/fleet-hero.svg
+!nikcar-pilot/styles/accessibility.css
+!nikcar-pilot/modules/diagnostics.js
+!nikcar-pilot/modules/upload-retry.js
+!nikcar-pilot/guide.js
+!nikcar-pilot/gps-demo.js
